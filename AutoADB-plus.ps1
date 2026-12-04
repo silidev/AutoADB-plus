@@ -32,9 +32,10 @@ if ($null -eq $ScrcpyArgs -or $ScrcpyArgs.Count -eq 0) {
 Stop-Process -Name autoadb, scrcpy -Force -ErrorAction SilentlyContinue
 
 # 3. Define paths
-$autoAdbPath  = 'L:\Dropbox\progs\autoadb.exe'
-$pwshPath     = (Get-Command pwsh -ErrorAction Stop).Source
-$launcherPath = Join-Path $PSScriptRoot 'wake-unlock-scrcpy.ps1'
+$autoAdbPath     = 'L:\Dropbox\progs\autoadb.exe'
+$pwshPath        = (Get-Command pwsh -ErrorAction Stop).Source
+$launcherPath    = Join-Path $PSScriptRoot 'wake-unlock-scrcpy.ps1'
+$checkLockedPath = Join-Path $PSScriptRoot 'check-locked-device.ps1'
 
 # 4. Combine launcher and passed scrcpy arguments with '{}' placeholder for AutoADB
 $fullArgs = @($pwshPath, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $launcherPath, '{}') + $ScrcpyArgs
@@ -50,4 +51,23 @@ $action = {
 
 $sub = Register-ObjectEvent -InputObject $job.ChildJobs[0].Output -EventName DataAdded -Action $action
 
+# 7. Watch for USB device arrivals to detect locked phones without ADB
+Unregister-Event -SourceIdentifier 'AutoAdbUsbArrival' -ErrorAction SilentlyContinue
+$usbState = @{
+    ScriptPath = $checkLockedPath
+    LastRun    = [ref]([datetime]::MinValue)
+}
+$usbAction = {
+    $now = [datetime]::UtcNow
+    if (($now - $Event.MessageData.LastRun.Value).TotalSeconds -lt 3) {
+        return
+    }
+    $Event.MessageData.LastRun.Value = $now
+    & $Event.MessageData.ScriptPath -DelayMs 1500
+}
+$usbSub = Register-CimIndicationEvent -Query 'SELECT * FROM Win32_DeviceChangeEvent WHERE EventType = 2' -SourceIdentifier 'AutoAdbUsbArrival' -MessageData $usbState -Action $usbAction
+
 Write-Host "AutoADB has been started (Job ID: $($job.Id))." -ForegroundColor Green
+
+# 8. Initial check in case a locked phone is already plugged in
+& $checkLockedPath -DelayMs 1500
