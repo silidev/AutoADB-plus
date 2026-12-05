@@ -43,7 +43,7 @@ function Start-AutoAdbInstance {
     if ($ForwardedArgs -and $ForwardedArgs.Count -gt 0) {
         $pwshPath = (Get-Command pwsh -ErrorAction Stop).Source
         $scriptPath = Join-Path $PSScriptRoot 'AutoADB-plus.ps1'
-        $argList = @('-NoExit', '-File', $scriptPath) + $ForwardedArgs
+        $argList = @('-NoProfile', '-NoExit', '-File', $scriptPath) + $ForwardedArgs
         Start-Process -FilePath $pwshPath -ArgumentList $argList | Out-Null
         return
     }

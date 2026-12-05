@@ -7,7 +7,7 @@ Whenever any file in this project is modified, run `.\restart-autoadb.ps1` to st
 ## Paths & Repositories
 
 - Project repo: `L:\Dropbox\MyScripts\scrcpy\AutoADB-plus` (public remote `https://github.com/silidev/AutoADB-plus.git` — keep all tracked files, comments, and commits in English).
-- Entry shim: `L:\Dropbox\shimsDbx\a.cmd` (repo `L:\Dropbox\shimsDbx`; invokes `pwsh -NoExit -File "L:\Dropbox\MyScripts\scrcpy\AutoADB-plus\AutoADB-plus.ps1" --no-audio --stay-awake --window-x=600 --window-y=30 --window-width=1920 --window-height=1020 --keyboard=uhid --turn-screen-off`).
+- Entry shim: `L:\Dropbox\shimsDbx\a.cmd` (repo `L:\Dropbox\shimsDbx`; invokes `pwsh -NoProfile -NoExit -File "L:\Dropbox\MyScripts\scrcpy\AutoADB-plus\AutoADB-plus.ps1" --no-audio --stay-awake --window-x=600 --window-y=30 --window-width=1920 --window-height=1020 --keyboard=uhid --turn-screen-off`).
 - Stop shim: `L:\Dropbox\shimsDbx\stopAutoAdb.cmd`.
 - Sibling Wi-Fi repo: `L:\Dropbox\MyScripts\scrcpy\scrcpy-wifi-safe` (shim `L:\Dropbox\shimsDbx\s.cmd`).
 - Binaries:
