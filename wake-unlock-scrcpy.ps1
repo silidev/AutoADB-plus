@@ -27,6 +27,19 @@ function Invoke-DismissKeyguard {
     }
 }
 
+function Invoke-MinimizeAllWindows {
+    <#
+    .SYNOPSIS
+        Minimizes all open windows before scrcpy launches so scrcpy stays visible.
+    #>
+    try {
+        (New-Object -ComObject Shell.Application).MinimizeAll()
+        Start-Sleep -Milliseconds 150
+    } catch {
+        Write-Host "[wake-unlock-scrcpy] Warning: failed to minimize windows: $_" -ForegroundColor Yellow
+    }
+}
+
 function Start-Scrcpy {
     <#
     .SYNOPSIS
@@ -47,5 +60,6 @@ if ([string]::IsNullOrWhiteSpace($serial)) {
 }
 
 Invoke-DismissKeyguard -DeviceSerial $serial
+Invoke-MinimizeAllWindows
 $exitCode = Start-Scrcpy -DeviceSerial $serial -ForwardedArgs $scrcpyArgs
 exit $exitCode
