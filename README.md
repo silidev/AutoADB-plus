@@ -1,5 +1,7 @@
 # AutoADB-plus
 
+> **DEPRECATED:** This repository has been consolidated into **[scrcpyTools](https://github.com/silidev/scrcpyTools)** (see [AutoADB-plus in scrcpyTools](https://github.com/silidev/scrcpyTools/tree/main/AutoADB-plus)). Please use the new repository for all future updates.
+
 PowerShell 7 wrapper scripts for [AutoADB](https://github.com/rom1v/autoadb) and [scrcpy](https://github.com/Genymobile/scrcpy) on Windows.
 
 Automatically detects Android USB connections, wakes the device, dismisses the keyguard, launches `scrcpy` with your custom flags, and streams live output to the terminal.
