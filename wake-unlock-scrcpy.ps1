@@ -54,11 +54,30 @@ function Start-Scrcpy {
     return $LASTEXITCODE
 }
 
+function Stop-StaleScrcpyInstances {
+    <#
+    .SYNOPSIS
+        Stops any running scrcpy processes and older wake-unlock-scrcpy hosts before launching a new session.
+    #>
+    Stop-Process -Name scrcpy -Force -ErrorAction SilentlyContinue
+
+    $staleHosts = Get-CimInstance Win32_Process -Filter "Name = 'pwsh.exe' OR Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.ProcessId -ne $PID -and
+            $_.CommandLine -match 'wake-unlock-scrcpy\.ps1'
+        }
+
+    foreach ($proc in $staleHosts) {
+        Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+}
+
 if ([string]::IsNullOrWhiteSpace($serial)) {
     Write-Host "[wake-unlock-scrcpy] Error: Device serial argument is required." -ForegroundColor Red
     exit 1
 }
 
+Stop-StaleScrcpyInstances
 Invoke-DismissKeyguard -DeviceSerial $serial
 Invoke-MinimizeAllWindows
 $exitCode = Start-Scrcpy -DeviceSerial $serial -ForwardedArgs $scrcpyArgs

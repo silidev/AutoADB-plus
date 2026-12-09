@@ -44,20 +44,52 @@ function Get-LockedPhoneHint {
     return $null
 }
 
-function Test-AndroidUsbDevicePresent {
+function Test-AdbHasAnyDevice {
     <#
     .SYNOPSIS
-        Checks whether Windows currently sees a connected Android/Samsung USB device.
+        Returns true if 'adb devices' already lists an attached device (device, unauthorized, or offline).
     #>
+    param([string[]]$AdbDeviceLines)
+
+    return [bool]($AdbDeviceLines | Where-Object { $_ -match '^\S+\s+(device|unauthorized|offline)(\s|$)' })
+}
+
+function Test-AndroidPnpOutput {
+    <#
+    .SYNOPSIS
+        Checks whether pnputil output lines contain a known Android/Samsung USB device.
+    #>
+    param([string[]]$Lines)
+
+    if ($null -eq $Lines -or $Lines.Count -eq 0) {
+        return $false
+    }
+
     $idPattern = 'VID_04E8|VID_18D1|VID_22B8|VID_0BB4|VID_2717|VID_2A70|Android|ADB'
     $namePattern = 'Samsung|Galaxy|Android|ADB'
 
-    $matches = Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.InstanceId -match $idPattern -or $_.FriendlyName -match $namePattern
+    foreach ($line in $Lines) {
+        if ($line -match $idPattern -or $line -match $namePattern) {
+            return $true
         }
+    }
 
-    return ($null -ne $matches -and @($matches).Count -gt 0)
+    return $false
+}
+
+function Test-AndroidUsbDevicePresent {
+    <#
+    .SYNOPSIS
+        Checks whether Windows currently sees a connected Android/Samsung USB device via pnputil.
+    #>
+    foreach ($cls in @('USB', 'AndroidUsbDeviceClass', 'WPD', 'Modem')) {
+        $lines = @(& pnputil.exe /enum-devices /connected /class $cls 2>$null)
+        if ($LASTEXITCODE -eq 0 -and (Test-AndroidPnpOutput -Lines $lines)) {
+            return $true
+        }
+    }
+
+    return $false
 }
 
 function Invoke-LockedPhoneCheck {
@@ -72,7 +104,7 @@ function Invoke-LockedPhoneCheck {
     }
 
     $adbLines = @(& adb devices 2>$null)
-    $hasUsb = Test-AndroidUsbDevicePresent
+    $hasUsb = if (Test-AdbHasAnyDevice -AdbDeviceLines $adbLines) { $false } else { Test-AndroidUsbDevicePresent }
     $hint = Get-LockedPhoneHint -AdbDeviceLines $adbLines -HasAndroidUsbDevice $hasUsb
 
     if ($null -ne $hint) {

@@ -18,18 +18,22 @@ param(
 function Stop-AutoAdbInstances {
     <#
     .SYNOPSIS
-        Stops running autoadb, scrcpy, and stale AutoADB-plus host processes.
+        Stops running autoadb, USB scrcpy, and stale AutoADB-plus/wake-unlock-scrcpy host processes while preserving active Wi-Fi scrcpy sessions.
     #>
-    Stop-Process -Name autoadb, scrcpy -Force -ErrorAction SilentlyContinue
+    Stop-Process -Name autoadb -Force -ErrorAction SilentlyContinue
 
-    $staleHosts = Get-CimInstance Win32_Process -Filter "Name = 'pwsh.exe' OR Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.ProcessId -ne $PID -and
-            $_.CommandLine -match 'AutoADB-plus\.ps1|autoadb-with-output\.ps1'
+    $procs = Get-CimInstance Win32_Process -Filter "Name = 'pwsh.exe' OR Name = 'powershell.exe' OR Name = 'scrcpy.exe'" -ErrorAction SilentlyContinue
+    foreach ($proc in $procs) {
+        if ($proc.Name -eq 'scrcpy.exe') {
+            if ($proc.CommandLine -notmatch '-s\s+\d{1,3}(?:\.\d{1,3}){3}:\d+') {
+                Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+            }
+            continue
         }
 
-    foreach ($proc in $staleHosts) {
-        Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+        if ($proc.ProcessId -ne $PID -and $proc.CommandLine -match 'AutoADB-plus\.ps1|autoadb-with-output\.ps1|wake-unlock-scrcpy\.ps1') {
+            Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 

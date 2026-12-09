@@ -28,8 +28,30 @@ if ($null -eq $ScrcpyArgs -or $ScrcpyArgs.Count -eq 0) {
     exit
 }
 
+function Stop-StaleAutoAdbProcesses {
+    <#
+    .SYNOPSIS
+        Stops previous autoadb, AutoADB-plus, wake-unlock-scrcpy, and USB scrcpy processes while preserving active Wi-Fi scrcpy sessions.
+    #>
+    Stop-Process -Name autoadb -Force -ErrorAction SilentlyContinue
+
+    $procs = Get-CimInstance Win32_Process -Filter "Name = 'pwsh.exe' OR Name = 'powershell.exe' OR Name = 'scrcpy.exe'" -ErrorAction SilentlyContinue
+    foreach ($proc in $procs) {
+        if ($proc.Name -eq 'scrcpy.exe') {
+            if ($proc.CommandLine -notmatch '-s\s+\d{1,3}(?:\.\d{1,3}){3}:\d+') {
+                Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+            }
+            continue
+        }
+
+        if ($proc.ProcessId -ne $PID -and $proc.CommandLine -match 'AutoADB-plus\.ps1|autoadb-with-output\.ps1|wake-unlock-scrcpy\.ps1') {
+            Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 # 2. Terminate previous instances
-Stop-Process -Name autoadb, scrcpy -Force -ErrorAction SilentlyContinue
+Stop-StaleAutoAdbProcesses
 
 # 3. Define paths
 $autoAdbPath     = 'L:\Dropbox\progs\autoadb.exe'
@@ -56,14 +78,23 @@ Unregister-Event -SourceIdentifier 'AutoAdbUsbArrival' -ErrorAction SilentlyCont
 $usbState = @{
     ScriptPath = $checkLockedPath
     LastRun    = [ref]([datetime]::MinValue)
+    IsRunning  = [ref]$false
 }
 $usbAction = {
-    $now = [datetime]::UtcNow
-    if (($now - $Event.MessageData.LastRun.Value).TotalSeconds -lt 3) {
+    if ($Event.MessageData.IsRunning.Value) {
         return
     }
-    $Event.MessageData.LastRun.Value = $now
-    & $Event.MessageData.ScriptPath -DelayMs 1500
+    $now = [datetime]::UtcNow
+    if (($now - $Event.MessageData.LastRun.Value).TotalSeconds -lt 5) {
+        return
+    }
+    $Event.MessageData.IsRunning.Value = $true
+    try {
+        & $Event.MessageData.ScriptPath -DelayMs 1500
+    } finally {
+        $Event.MessageData.LastRun.Value = [datetime]::UtcNow
+        $Event.MessageData.IsRunning.Value = $false
+    }
 }
 $usbSub = Register-CimIndicationEvent -Query 'SELECT * FROM Win32_DeviceChangeEvent WHERE EventType = 2' -SourceIdentifier 'AutoAdbUsbArrival' -MessageData $usbState -Action $usbAction
 

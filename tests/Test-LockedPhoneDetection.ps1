@@ -60,11 +60,47 @@ function Test-NoDeviceConnectedReturnsNull {
     assertEquals -Expected $null -Actual $result -TestName 'Test-NoDeviceConnectedReturnsNull'
 }
 
+function Test-AdbHasAnyDeviceMatchesActiveUnauthorizedOffline {
+    $active = Test-AdbHasAnyDevice -AdbDeviceLines @('List of devices attached', 'R3CX60MD2WW	device', '')
+    assertEquals -Expected $true -Actual $active -TestName 'Test-AdbHasAnyDeviceActive'
+
+    $unauth = Test-AdbHasAnyDevice -AdbDeviceLines @('List of devices attached', 'R3CX60MD2WW	unauthorized', '')
+    assertEquals -Expected $true -Actual $unauth -TestName 'Test-AdbHasAnyDeviceUnauthorized'
+
+    $offline = Test-AdbHasAnyDevice -AdbDeviceLines @('List of devices attached', 'R3CX60MD2WW	offline', '')
+    assertEquals -Expected $true -Actual $offline -TestName 'Test-AdbHasAnyDeviceOffline'
+
+    $empty = Test-AdbHasAnyDevice -AdbDeviceLines @('List of devices attached', '')
+    assertEquals -Expected $false -Actual $empty -TestName 'Test-AdbHasAnyDeviceEmpty'
+}
+
+function Test-AndroidPnpOutputDetection {
+    $samsung = Test-AndroidPnpOutput -Lines @(
+        'Instance ID:                USB\VID_04E8&PID_6860\R3CX60MD2WW',
+        'Device Description:         SAMSUNG Mobile USB Composite Device'
+    )
+    assertEquals -Expected $true -Actual $samsung -TestName 'Test-AndroidPnpOutputSamsungVid'
+
+    $androidDesc = Test-AndroidPnpOutput -Lines @(
+        'Instance ID:                USB\VID_1234&PID_5678\0001',
+        'Device Description:         Android Composite ADB Interface'
+    )
+    assertEquals -Expected $true -Actual $androidDesc -TestName 'Test-AndroidPnpOutputAndroidDesc'
+
+    $hub = Test-AndroidPnpOutput -Lines @(
+        'Instance ID:                USB\VID_05E3&PID_0610\6&12345678&0&1',
+        'Device Description:         Generic USB Hub'
+    )
+    assertEquals -Expected $false -Actual $hub -TestName 'Test-AndroidPnpOutputGenericHub'
+}
+
 Test-UnlockedAdbDeviceReturnsNull
 Test-UnauthorizedAdbDeviceReturnsHint
 Test-OfflineAdbDeviceReturnsHint
 Test-UsbWithoutAdbReturnsLockedHint
 Test-NoDeviceConnectedReturnsNull
+Test-AdbHasAnyDeviceMatchesActiveUnauthorizedOffline
+Test-AndroidPnpOutputDetection
 
 if ($script:failures -gt 0) {
     exit 1

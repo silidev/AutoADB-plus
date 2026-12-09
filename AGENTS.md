@@ -24,6 +24,7 @@ Whenever any file in this project is modified, run `.\restart-autoadb.ps1` to st
 ## Environment Quirks
 
 - Requires PowerShell 7 (`pwsh`); `Register-CimIndicationEvent` for `Win32_DeviceChangeEvent WHERE EventType = 2` works without elevation.
+- `check-locked-device.ps1` short-circuits when `adb devices` already reports a `device`, `unauthorized`, or `offline` entry and uses `pnputil.exe /enum-devices /connected /class ...` instead of `Get-PnpDevice -PresentOnly` to avoid `WmiPrvSE.exe` (`Win32_PnPEntity`) CPU spikes.
 - `wake-unlock-scrcpy.ps1` intentionally uses positional `$args` (no `param()` block) so arbitrary `scrcpy` flags never collide with PowerShell parameter binding.
 - `AutoADB-plus.ps1` only streams stdout (`Output`), not stderr. If `Usage: pwsh[.exe]` appears on connect, a stale `autoadb.exe` is still running with an outdated script path.
 - Legacy script names `autoadb-with-output.ps1` and `launch-scrcpy.ps1` may still exist in older running processes; `restart-autoadb.ps1` matches `autoadb-with-output.ps1` too.
